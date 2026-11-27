@@ -3474,3 +3474,71 @@ body.map-moving :is(.brand, .fab, .zoom-group, .sidebar, .legend-card, .detail-p
   .missing-board {right:auto;width:min(310px,56vw);max-height:42dvh}
   .map-tools,.actions {bottom:calc(18px + var(--safe-b))}
 }
+
+/* ===== AJUSTES QA (só correções, sem mudar o estilo) ===== */
+
+/* 1. Busca: mais espaço para o texto do campo */
+.search input[type=text] {
+  padding: 0 8px;
+}
+
+/* 2. Desktop: "Trajetos ilustrativos" sobe quando a barra de localização está visível */
+@media (min-width: 821px) {
+  body:has(.geo-bar.show) .trips-caption {
+    bottom: 92px;
+  }
+}
+
+/* 3. "Rotas de carro": mesmo fundo, fonte e altura das outras células */
+.civic {
+  background: var(--surface-2);
+}
+
+.civic summary {
+  padding: 17px 14px;
+  font-size: .94rem;
+  font-weight: 500;
+}
+
+.civic summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 14px;
+}
+
+/* ===== CONTRASTE (opcional, desligado) =====
+   Para ativar: apague a linha de abertura (comentario com a palavra "ativar")
+   e a linha "fim" no final, deixando so as regras. */
+/* ativar
+:root {
+  --text-faint: #6b7482;
+  --warn: #a86300;
+  --danger: #d12b22;
+}
+
+.kpi-label,
+.kpi-sub {
+  color: rgba(255, 255, 255, .94);
+}
+fim */
+/* 1. Linha da fonte menor, sem competir com a cidade */
+
+/* os cards passam a ser filhos diretos da área de rolagem */
+#missingResults {
+  display: contents;
+}
+
+/* cada card ocupa a largura inteira e o scroll "gruda" em um por vez */
+#missingResults article {
+  flex: 0 0 100%;
+  width: auto;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* sem esmaecido na borda: agora o card aparece inteiro */
+.missing-scroll {
+  scroll-snap-type: x mandatory;
+  -webkit-mask-image: none;
+  mask-image: none;
+}

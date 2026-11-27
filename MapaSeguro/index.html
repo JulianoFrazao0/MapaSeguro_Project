@@ -9,7 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Mapa Seguro">
+<meta name="apple-mobile-web-app-title" content="Mapa de Violência Urbana">
 <meta name="format-detection" content="telephone=no">
 <meta name="description" content="Mapa de calor de violência urbana — Projeto Integrador (protótipo acadêmico com dados fictícios).">
 <title>Mapa de Violência Urbana</title>
@@ -30,9 +30,10 @@
 <link rel="icon" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css">
-<!-- SweetAlert2 (item 3): o visual dele é sobrescrito em css/style.css para parecer alerta do sistema -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
-<link rel="stylesheet" href="css/style.css?v=mobile7">
+<!-- SweetAlert2 (item 3): o visual dele é sobrescrito em css/style.css para parecer alerta do sistema.
+     Versão fixada (antes estava @11 solto). -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.min.css">
+<link rel="stylesheet" href="css/style.css?v=mobile10">
 </head>
 <!-- is-loading: enquanto os dados carregam, os blocos marcados com .sk viram skeleton (item 2) -->
 <body class="is-loading">
@@ -47,10 +48,22 @@
 <!-- Skeleton do mapa: some com fade quando o mapa base termina de carregar -->
 <div class="map-skeleton" id="mapSkeleton" aria-hidden="true"></div>
 
+<!-- Marca (computador). Movida para antes da seção de desaparecidos: o <h1> agora vem antes dos <h2> no DOM. -->
+<div class="brand">
+  <span class="brand-mark" aria-hidden="true"></span>
+  <div>
+    <h1>Mapa de Violência Urbana</h1>
+    <p>Cuiabá · ocorrências fictícias</p>
+  </div>
+</div>
+
 <section id="missingSection" class="missing-board" aria-labelledby="missingTitle">
   <header class="missing-bar">
-    <div><h2 id="missingTitle">Pessoas desaparecidas</h2><span>Cuiabá e Várzea Grande</span></div>
-    <button type="button" id="openMissingDialog" aria-haspopup="dialog" aria-controls="missingDialog" aria-label="Ver galeria de Mato Grosso">Ver todas <span aria-hidden="true">›</span></button>
+    <div><h2 id="missingTitle">Pessoas desaparecidas</h2>
+      <span>Cuiabá e Várzea Grande</span>
+     <span class="missing-src">Dados reais · Polícia Civil de MT</span>
+    </div>
+    <button type="button" id="openMissingDialog" aria-haspopup="dialog" aria-controls="missingDialog" aria-label="Ver todas as pessoas desaparecidas">Ver todas <span aria-hidden="true">›</span></button>
   </header>
   <div class="missing-scroll" aria-label="Pessoas desaparecidas na região" tabindex="0">
     <div id="missingResults"></div>
@@ -62,6 +75,7 @@
 <dialog id="missingDialog" aria-labelledby="missingDialogTitle">
   <header class="gallery-bar">
     <div><h2 id="missingDialogTitle">Pessoas desaparecidas</h2><span>Mato Grosso · Polícia Civil</span></div>
+    <!-- Este botão fica sem type de propósito: dentro de <form method="dialog"> ele precisa ser "submit" para fechar o modal. -->
     <form method="dialog"><button aria-label="Fechar galeria">Fechar</button></form>
   </header>
   <div class="gallery-content">
@@ -72,14 +86,6 @@
     <a href="https://desaparecidos.pjc.mt.gov.br/" target="_blank" rel="noopener">Fonte: Polícia Civil de MT ↗</a>
   </div>
 </dialog>
-<!-- Marca (computador) -->
-<div class="brand">
-  <span class="brand-mark" aria-hidden="true"></span>
-  <div>
-    <h1>Mapa de Violência Urbana</h1>
-    <p>Cuiabá · dados fictícios</p>
-  </div>
-</div>
 
 <!-- Ações (canto superior direito) -->
 <div class="actions">
@@ -140,11 +146,11 @@
       <!-- Busca: campo de app com lupa e limpar (×). Sugestões: componente UI.suggest. -->
       <div class="search" role="search" data-suggest-host>
         <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input type="text" id="searchInput" placeholder="Bairro ou endereço" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-label="Buscar bairro ou endereço">
+        <input type="text" id="searchInput" placeholder="Bairro ou rua" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-label="Buscar bairro ou endereço" aria-keyshortcuts="/" title="Pressione / para focar na busca">
         <button type="button" class="search-clear" id="btnClearSearch" aria-label="Limpar busca" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 9 6 6M15 9l-6 6"/></svg>
         </button>
-        <kbd class="search-kbd" aria-hidden="true">/</kbd>
+        <kbd class="search-kbd" aria-hidden="true" title="Atalho: pressione / para buscar">/</kbd>
         <button type="button" class="search-go" id="btnSearch" aria-label="Buscar" title="Buscar">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </button>
@@ -223,17 +229,6 @@
       </div>
     </section>
 
-    <details class="section civic"><summary>Rotas de carro</summary>
-      <div class="civic-body">
-        <p>Compare percursos usando as ocorrências fictícias do protótipo.</p>
-        <label>Partida<select id="routeFrom"></select></label>
-        <label>Destino<select id="routeTo"></select></label>
-        <small>Ao calcular, a partida e o destino serão enviados ao serviço de rotas OSRM.</small>
-        <label class="audio-choice"><input type="checkbox" id="routeSound" checked> Som do alerta</label>
-        <button type="button" id="calculateRoute">Comparar rotas</button>
-        <p id="routeMessage" role="status"></p><div id="routeOptions"></div>
-        <button type="button" id="clearRoute" hidden>Limpar percurso</button>
-      </div></details>
     <section class="section" id="secPeriodo">
       <h3 class="section-title">Período</h3>
       <div class="segmented" id="presetRow" role="group" aria-label="Período">
@@ -251,6 +246,19 @@
         <div class="field static compact"><input type="date" id="dateTo" placeholder=" "><label for="dateTo">Até</label></div>
       </div>
     </section>
+
+    <!-- "Rotas de carro" movida para depois de Período (sequência: Localização → Período → Rotas → Tipo) -->
+    <details class="section civic"><summary>Rotas de carro</summary>
+      <div class="civic-body">
+        <p>Compare percursos usando as ocorrências fictícias do protótipo.</p>
+        <label>Partida<select id="routeFrom"></select></label>
+        <label>Destino<select id="routeTo"></select></label>
+        <small>Ao calcular, a partida e o destino serão enviados ao serviço de rotas OSRM.</small>
+        <label class="audio-choice"><input type="checkbox" id="routeSound" checked> Som do alerta</label>
+        <button type="button" id="calculateRoute">Comparar rotas</button>
+        <p id="routeMessage" role="status"></p><div id="routeOptions"></div>
+        <button type="button" id="clearRoute" hidden>Limpar percurso</button>
+      </div></details>
 
     <section class="section">
       <div class="section-head">
@@ -302,15 +310,15 @@
 <!-- MapLibre exibe os tiles oficiais do OpenStreetMap; deck.gl anima os trajetos. -->
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/deck.gl@9.1.14/dist.min.js"></script>
-<!-- SweetAlert2 (item 3) -->
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.js"></script>
-<!-- Componentes de interface com cara de app (alertas, toasts, skeleton, gestos, animações) -->
-<script src="js/ui.js"></script>
-<script src="js/map-config.js"></script>
-<script src="js/map-features.js"></script>
-<script src="js/map-trips.js"></script>
+<!-- SweetAlert2 (item 3), versão fixada -->
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.min.js"></script>
+<!-- Componentes de interface com cara de app (alertas, toasts, skeleton, gestos, animações).
+     Todos com ?v= para evitar cache velho: ao mudar um arquivo, aumente o valor dele. -->
+<script src="js/ui.js?v=rua4"></script>
+<script src="js/map-config.js?v=rua4"></script>
+<script src="js/map-features.js?v=rua4"></script>
+<script src="js/map-trips.js?v=rua4"></script>
 <script src="js/civic.js?v=mobile7"></script>
 <script src="js/app.js?v=rua4"></script>
 </body>
 </html>
-
