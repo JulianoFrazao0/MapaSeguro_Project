@@ -3,7 +3,7 @@
 
   /* ---------------- CONFIG / CONSTANTS ---------------- */
   const TIPOS = ["Furto","Roubo","Agressão","Vandalismo","Ameaça"];
-  const KEY_OCC = "occurrences_v2";   // v2: base com o Quilombo
+  const KEY_OCC = "occurrences_v3";   // v3: cada registro guarda "dias_atras"; as datas são recalculadas a cada abertura (não envelhecem)
   // Tempo mínimo do skeleton. Hoje os dados vêm do localStorage (instantâneo);
   // com a API real o skeleton fica na tela durante o fetch de verdade.
   const SKELETON_MIN_MS = 600;
@@ -48,6 +48,7 @@
         list.push({
           id: "OC" + String(idc++).padStart(4,"0"),
           data_hora: dt.toISOString().slice(0,10),
+          dias_atras: daysAgo,
           tipo_ocorrencia: tipo,
           bairro: b.nome,
           lat: b.lat + (rnd()-0.5)*0.018,
@@ -75,12 +76,24 @@
     try{ localStorage.setItem(key, JSON.stringify(value)); return true; }
     catch(e){ console.error('Falha ao salvar', e); return false; }
   }
+  /* As datas dos registros fictícios são recalculadas a partir de "dias_atras" a cada abertura:
+     assim "Últimos 30 dias" nunca esvazia com o passar do tempo. */
+  function reidratar(list){
+    const now = new Date();
+    return list.map(o=>{
+      if(typeof o.dias_atras !== 'number') return o;
+      return Object.assign({}, o, {
+        data_hora: new Date(now.getTime() - o.dias_atras*86400000).toISOString().slice(0,10),
+        data_atualizacao: now.toISOString().slice(0,10)
+      });
+    });
+  }
   async function loadOccurrences(){
     const saved = readKey(KEY_OCC);
-    if(Array.isArray(saved) && saved.length) return saved;
+    if(Array.isArray(saved) && saved.length) return reidratar(saved);
     const seeded = seedOccurrences();
     writeKey(KEY_OCC, seeded);
-    return seeded;
+    return reidratar(seeded);
   }
   /* ---------------- UTILS ---------------- */
   const esc = UI.esc;
@@ -114,7 +127,8 @@
   let bairroFiltro = null;  // bairro buscado: com ele, o mapa mostra só as ocorrências desse bairro
   let periodSeg = null;   // controle segmentado do período (UI.segmented)
   const NEAR_RADIUS = 1000; // raio, em metros, do resumo "perto de você"
-  const STREET_ZOOM = 18.5;
+  const STREET_ZOOM = 18.5;   // zoom de rua (ao seguir a localização)
+  const INITIAL_ZOOM = 12;    // zoom ao abrir: mostra a cidade e o mapa de calor, não uma rua vazia
   const CITY_CENTER = [-15.601, -56.0979];
 
   /* ---------------- TEMA CLARO (sol) / ESCURO (lua) — 10/11 ----------------
@@ -192,9 +206,18 @@
     setTimeout(()=>s.remove(), 700);
   }
 
+  /* texto da legenda conforme o zoom: tem que estar certo desde a abertura, não só depois do 1º zoom */
+  function atualizarLegenda(){
+    const note = $('legendNote');
+    if(!note || !map) return;
+    note.textContent = map.getZoom() >= ZOOM_PONTOS
+      ? 'Clique num ícone para ver a ocorrência.'
+      : 'Aproxime o mapa para ver cada ocorrência.';
+  }
+
   async function initMap(){
     map = new maplibregl.Map({
-      container:'map', center:[CITY_CENTER[1], CITY_CENTER[0]], zoom:STREET_ZOOM,
+      container:'map', center:[CITY_CENTER[1], CITY_CENTER[0]], zoom:INITIAL_ZOOM,
       minZoom:4, maxZoom:19, maxPitch:0, attributionControl:false,
       style:{version:8, sources:{osm:{type:'raster',
         tiles:[MAP_CONFIG.tileUrl], tileSize:256, maxzoom:19,
@@ -222,12 +245,10 @@
     trips = new MapTrips(map, {theme:tema, onError:msg=>toast(msg, 'warning')});
     const btn = $('btnTrips');
     btn.addEventListener('click', ()=>trips.toggle());
+    atualizarLegenda();
     map.on('zoomend', ()=>{
       atualizarVisibilidadePontos();
-      const note = $('legendNote');
-      if(note) note.textContent = map.getZoom() >= ZOOM_PONTOS
-        ? 'Clique num ícone para ver a ocorrência.'
-        : 'Aproxime o mapa para ver cada ocorrência.';
+      atualizarLegenda();
     });
     map.on('movestart', ()=>document.body.classList.add('map-moving'));
     map.on('moveend', ()=>document.body.classList.remove('map-moving'));
@@ -547,7 +568,6 @@
     // "Limpar" da barra só fica ativo quando há algum filtro ligado
     const periodoAtivo = !document.querySelector('#presetRow .preset[data-days="0"]').classList.contains('active');
     $('btnResetFilters').disabled = !periodoAtivo && selected.length === 0 && !bairroFiltro;
-    $('periodLabel').textContent = periodoTexto();
     $('chipPeriodLabel').textContent = periodoTexto();
     $('periodLabel').textContent = periodoTexto() + (bairroFiltro ? ' · ' + bairroFiltro : '');
     atualizarChipBairro();
@@ -753,7 +773,7 @@
      O acompanhamento fica em memória. Uma rota com partida GPS envia os extremos ao OSRM quando solicitada. */
   const GEO_RAIO = NEAR_RADIUS;     // m: "registros perto de você"
   const GEO_LIMIAR_MOVIMENTO = 50;  // m: recalcula o contador só depois de andar isso (RN-G6)
-  const GEO_PRECISAO_MAX = 100;     // m: acima disso é "sinal fraco" (RN-G4)
+  const GEO_PRECISAO_MAX = 300;     // m: acima disso é "sinal fraco" (RN-G4). 300 m, não 100: no computador (Wi-Fi/IP) o erro normal passa de 100 m
   const GEO_BOUNDS = [[-56.30,-15.80],[-55.90,-15.40]];
   let geoBoundsActive = false;
   let routeTools;
@@ -778,8 +798,11 @@
       const st = $('geoStatus');
       st.textContent = mensagem;
       st.className = 'geo-status' + (tom ? ' ' + tom : '');
-      // avisos e erros também viram toast: o painel pode estar recolhido ou fechado (celular)
-      if(tom && (estado !== anterior || estado === 'desligado')) toast(mensagem, tom === 'error' ? 'error' : 'warning');
+      // só erros e o desligamento viram toast. "Sinal fraco" e "buscando" já aparecem na barra inferior:
+      // repetir em toast e no painel era aviso triplicado
+      if(tom && (tom === 'error' || estado === 'desligado') && (estado !== anterior || estado === 'desligado')){
+        toast(mensagem, tom === 'error' ? 'error' : 'warning');
+      }
     }
     atualizarControles();
   }
@@ -803,7 +826,7 @@
     const textos = {
       buscando: 'Buscando sua posição...',
       ativo: GEO.bairroAtual ? GEO.proximos + ' registro(s) em 1 km · ' + GEO.bairroAtual.nome : 'Localização ativa',
-      sinal_fraco: 'Sinal fraco · contador pausado',
+      sinal_fraco: 'Precisão baixa' + (GEO.precisao ? ' (~' + Math.round(GEO.precisao) + ' m)' : '') + ' · contagem pausada',
       pausado: 'Pausado (app em segundo plano)'
     };
     $('geoBarText').textContent = textos[GEO.estado] || '';
@@ -840,7 +863,7 @@
       return;
     }
     if(!window.isSecureContext){
-      setGeoEstado('desligado', 'A localização só funciona em HTTPS (no Render já funciona). Use a busca por bairro.', 'error');
+      setGeoEstado('desligado', 'A localização só funciona em HTTPS. Use a busca por bairro.', 'error');
       return;
     }
     // quem liga a localização quer ver o que há em volta: o filtro de um bairro buscado sai
@@ -931,8 +954,9 @@
     GEO.primeiraLeitura = false;
 
     if(e.accuracy > GEO_PRECISAO_MAX){                  // RN-G4
-      setGeoEstado('sinal_fraco',
-        'Sinal fraco (precisão de ~' + Math.round(e.accuracy) + ' m). O contador volta a atualizar quando o sinal melhorar.', 'warn');
+      // o aviso fica só na barra inferior ("Precisão baixa · contagem pausada");
+      // o painel volta a mostrar a nota neutra "Registros a 1 km de você"
+      setGeoEstado('sinal_fraco', '');
       return;
     }
     routeTools?.moved(e.latlng);
@@ -1227,7 +1251,9 @@
     finishLoading();
     setUpdated();
     routeTools = Civic.routes(map, BAIRROS, ()=>GEO.estado === 'ativo' ? GEO.ultimaPos : null, ()=>occurrences, toast);
-    ativarGeo();
+    // A localização NÃO liga sozinha ao abrir: ela começa quando a pessoa toca no botão do mapa,
+    // no interruptor "Localização em tempo real" ou em "Perto de mim". Assim o navegador só pede
+    // permissão depois de um toque, e quem nega não vê erro logo na abertura.
   }
   boot().catch(err=>{
     console.error(err);
